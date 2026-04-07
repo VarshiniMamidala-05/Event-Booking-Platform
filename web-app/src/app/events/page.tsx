@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Search,
@@ -60,12 +61,13 @@ const DATE_FILTERS = [
 ];
 
 export default function EventsPage() {
+  const searchParams = useSearchParams();
   const { selectedLocation } = useLocation();
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(searchParams?.get("search") || "");
   const [selectedPriceRange, setSelectedPriceRange] = useState(0);
   const [selectedDateFilter, setSelectedDateFilter] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
@@ -78,6 +80,47 @@ export default function EventsPage() {
       else next.add(id);
       return next;
     });
+  };
+
+  const getDateRangeFromFilter = (filter: string) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (filter === "today") {
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      return { from: today.toISOString(), to: tomorrow.toISOString() };
+    }
+
+    if (filter === "tomorrow") {
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      tomorrow.setHours(0, 0, 0, 0);
+      const dayAfter = new Date(tomorrow);
+      dayAfter.setDate(dayAfter.getDate() + 1);
+      return { from: tomorrow.toISOString(), to: dayAfter.toISOString() };
+    }
+
+    if (filter === "weekend") {
+      let nextSaturday = new Date(today);
+      const day = nextSaturday.getDay();
+      const daysUntilSaturday = (6 - day + 7) % 7 || 7;
+      nextSaturday.setDate(nextSaturday.getDate() + daysUntilSaturday);
+      nextSaturday.setHours(0, 0, 0, 0);
+
+      const nextMonday = new Date(nextSaturday);
+      nextMonday.setDate(nextMonday.getDate() + 2);
+      return { from: nextSaturday.toISOString(), to: nextMonday.toISOString() };
+    }
+
+    if (filter === "week") {
+      const endOfWeek = new Date(today);
+      endOfWeek.setDate(endOfWeek.getDate() + 7);
+      endOfWeek.setHours(0, 0, 0, 0);
+      return { from: today.toISOString(), to: endOfWeek.toISOString() };
+    }
+
+    return {};
   };
 
   useEffect(() => {
@@ -93,6 +136,10 @@ export default function EventsPage() {
         const priceRange = PRICE_RANGES[selectedPriceRange];
         if (priceRange.min > 0) params.append("minPrice", priceRange.min.toString());
         if (priceRange.max !== Infinity) params.append("maxPrice", priceRange.max.toString());
+
+        const dateRange = getDateRangeFromFilter(selectedDateFilter);
+        if (dateRange.from) params.append("dateFrom", dateRange.from);
+        if (dateRange.to) params.append("dateTo", dateRange.to);
 
         const response = await fetch(`http://localhost:5000/api/events?${params.toString()}`, { cache: "no-store" });
         if (!response.ok) throw new Error("Failed to fetch events");

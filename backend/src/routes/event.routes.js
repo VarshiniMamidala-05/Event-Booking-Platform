@@ -39,6 +39,91 @@ function parseImages(value) {
   return [];
 }
 
+const CITY_COORDINATES = {
+  Bangalore: { lat: 12.9716, lng: 77.5946 },
+  Mumbai: { lat: 19.0760, lng: 72.8777 },
+  Delhi: { lat: 28.7041, lng: 77.1025 },
+  Hyderabad: { lat: 17.3850, lng: 78.4867 },
+  Chennai: { lat: 13.0827, lng: 80.2707 },
+  Kolkata: { lat: 22.5726, lng: 88.3639 },
+  Pune: { lat: 18.5204, lng: 73.8567 },
+  Ahmedabad: { lat: 23.0225, lng: 72.5714 },
+  Jaipur: { lat: 26.9124, lng: 75.7873 },
+  Surat: { lat: 21.1702, lng: 72.8311 },
+  Lucknow: { lat: 26.8467, lng: 80.9462 },
+  Kanpur: { lat: 26.4499, lng: 80.3319 },
+  Nagpur: { lat: 21.1458, lng: 79.0882 },
+  Indore: { lat: 22.7196, lng: 75.8577 },
+  Thane: { lat: 19.2183, lng: 72.9781 },
+  Bhopal: { lat: 23.2599, lng: 77.4126 },
+  Visakhapatnam: { lat: 17.6868, lng: 83.2185 },
+  "Pimpri-Chinchwad": { lat: 18.6270, lng: 73.8007 },
+  Patna: { lat: 25.5941, lng: 85.1376 },
+  Vadodara: { lat: 22.3072, lng: 73.1812 },
+  Ghaziabad: { lat: 28.6692, lng: 77.4538 },
+  Ludhiana: { lat: 30.9010, lng: 75.8573 },
+  Agra: { lat: 27.1767, lng: 78.0081 },
+  Nashik: { lat: 19.9975, lng: 73.7898 },
+  Faridabad: { lat: 28.4089, lng: 77.3178 },
+  Meerut: { lat: 28.9845, lng: 77.7064 },
+  Rajkot: { lat: 22.3039, lng: 70.8022 },
+  "Kalyan-Dombivli": { lat: 19.2403, lng: 73.1304 },
+  "Vasai-Virar": { lat: 19.3914, lng: 72.8397 },
+  Varanasi: { lat: 25.3176, lng: 82.9739 },
+  Srinagar: { lat: 34.0837, lng: 74.7973 },
+  Aurangabad: { lat: 19.8762, lng: 75.3433 },
+  Dhanbad: { lat: 23.7957, lng: 86.4304 },
+  Amritsar: { lat: 31.6340, lng: 74.8723 },
+  "Navi Mumbai": { lat: 19.0330, lng: 73.0297 },
+  "Allahabad": { lat: 25.4358, lng: 81.8463 },
+  Ranchi: { lat: 23.3441, lng: 85.3096 },
+  Howrah: { lat: 22.5958, lng: 88.2636 },
+  Coimbatore: { lat: 11.0168, lng: 76.9558 },
+  Jabalpur: { lat: 23.1815, lng: 79.9864 },
+  Gwalior: { lat: 26.2183, lng: 78.1828 },
+  Vijayawada: { lat: 16.5062, lng: 80.6480 },
+  Jodhpur: { lat: 26.2389, lng: 73.0243 },
+  Madurai: { lat: 9.9252, lng: 78.1198 },
+  Raipur: { lat: 21.2514, lng: 81.6296 },
+  Kota: { lat: 25.2138, lng: 75.8648 },
+  Guwahati: { lat: 26.1445, lng: 91.7362 },
+  Chandigarh: { lat: 30.7333, lng: 76.7794 },
+  Solapur: { lat: 17.6599, lng: 75.9064 },
+  "Hubli-Dharwad": { lat: 15.3647, lng: 75.1230 },
+  Vaddeswaram: { lat: 16.4013, lng: 80.4452 },
+};
+
+function toRadians(degrees) {
+  return (degrees * Math.PI) / 180;
+}
+
+function getDistanceKm(a, b) {
+  const earthRadiusKm = 6371;
+  const dLat = toRadians(b.lat - a.lat);
+  const dLng = toRadians(b.lng - a.lng);
+  const lat1 = toRadians(a.lat);
+  const lat2 = toRadians(b.lat);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h = sinLat * sinLat + sinLng * sinLng * Math.cos(lat1) * Math.cos(lat2);
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function findNearestCity(lat, lng) {
+  let bestCity = null;
+  let bestDistance = Infinity;
+
+  for (const [city, coords] of Object.entries(CITY_COORDINATES)) {
+    const distance = getDistanceKm({ lat, lng }, coords);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestCity = city;
+    }
+  }
+
+  return bestCity;
+}
+
 function validatePublishReadiness(event, tiers) {
   const failures = [];
   const eventStartDateTime = event.date && event.time
@@ -150,7 +235,7 @@ async function loadEventForValidation(eventId) {
 router.get('/', async (req, res) => {
   try {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    const { search, category, city, minPrice, maxPrice, featured, sort, includeHidden, page = 1, limit = 20 } = req.query;
+    const { search, category, city, minPrice, maxPrice, dateFrom, dateTo, featured, sort, includeHidden, page = 1, limit = 20 } = req.query;
     
     const where = {};
 
@@ -175,6 +260,12 @@ router.get('/', async (req, res) => {
       where.price = {};
       if (minPrice) where.price.gte = parseFloat(minPrice);
       if (maxPrice) where.price.lte = parseFloat(maxPrice);
+    }
+
+    if (dateFrom || dateTo) {
+      where.date = {};
+      if (dateFrom) where.date.gte = new Date(dateFrom);
+      if (dateTo) where.date.lt = new Date(dateTo);
     }
 
     let orderBy = { createdAt: 'desc' };
@@ -233,6 +324,53 @@ router.get('/search', async (req, res) => {
       orderBy: { date: 'asc' }
     });
     res.json({ data: events });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/events/nearby?lat=...&lng=... or /api/events/nearby?city=...
+router.get('/nearby', async (req, res) => {
+  try {
+    const { lat, lng, city, limit = 10 } = req.query;
+    let targetCity = null;
+
+    if (city && typeof city === 'string' && city.trim()) {
+      targetCity = city.trim();
+    } else if (lat && lng) {
+      const parsedLat = parseFloat(lat);
+      const parsedLng = parseFloat(lng);
+      if (!Number.isNaN(parsedLat) && !Number.isNaN(parsedLng)) {
+        targetCity = findNearestCity(parsedLat, parsedLng);
+      }
+    }
+
+    if (!targetCity) {
+      return res.status(400).json({ error: 'Please provide lat/lng or city for nearby events.' });
+    }
+
+    const where = {
+      isPublished: true,
+      status: 'ACTIVE',
+      visibility: 'PUBLIC',
+      location: { contains: targetCity, mode: 'insensitive' }
+    };
+
+    const events = await prisma.event.findMany({
+      where,
+      orderBy: [{ featured: 'desc' }, { date: 'asc' }],
+      take: parseInt(limit, 10),
+      include: {
+        tiers: true,
+        _count: { select: { bookings: true, reviews: true } }
+      }
+    });
+
+    res.json({
+      message: 'Success',
+      region: targetCity,
+      data: events,
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

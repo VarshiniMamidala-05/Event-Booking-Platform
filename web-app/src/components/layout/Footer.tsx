@@ -40,10 +40,10 @@ export default function Footer() {
           <div>
             <h4 className="text-white font-bold mb-6 text-[15px] uppercase tracking-wider">Explore</h4>
             <ul className="space-y-4 text-[14px]">
-              <li><Link href="/" className="hover:text-rose-400 transition-colors">Home</Link></li>
-              <li><Link href="/events" className="hover:text-rose-400 transition-colors">Concerts & Shows</Link></li>
-              <li><Link href="/nearby-top" className="hover:text-rose-400 transition-colors">Nearby Events</Link></li>
-              <li><Link href="/gamehub" className="hover:text-rose-400 transition-colors">Gamehub</Link></li>
+              <li><Link href="/" prefetch={false} className="hover:text-rose-400 transition-colors">Home</Link></li>
+              <li><Link href="/events" prefetch={false} className="hover:text-rose-400 transition-colors">Concerts & Shows</Link></li>
+              <li><Link href="/nearby-top" prefetch={false} className="hover:text-rose-400 transition-colors">Nearby Events</Link></li>
+              <li><Link href="/gamehub" prefetch={false} className="hover:text-rose-400 transition-colors">Gamehub</Link></li>
             </ul>
           </div>
 

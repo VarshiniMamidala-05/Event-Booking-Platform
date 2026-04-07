@@ -1,5 +1,6 @@
 "use client";
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { fetchApi } from "@/lib/api";
 
 export const LOCATIONS = [
   { id: 1, city: "Mumbai", detail: "Maharashtra" },
@@ -65,7 +66,54 @@ interface LocationContextType {
 const LocationContext = createContext<LocationContextType | undefined>(undefined);
 
 export function LocationProvider({ children }: { children: React.ReactNode }) {
-  const [selectedLocation, setSelectedLocation] = useState<LocationType>(LOCATIONS[0]);
+  const [selectedLocation, setSelectedLocation] = useState<LocationType>(() => {
+    if (typeof window !== "undefined") {
+      const stored = window.localStorage.getItem("selectedLocationCity");
+      if (stored) {
+        const saved = LOCATIONS.find((loc) => loc.city === stored);
+        if (saved) return saved;
+      }
+    }
+    return LOCATIONS[0];
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !navigator.geolocation) return;
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude } = position.coords;
+          const query = new URLSearchParams({
+            lat: String(latitude),
+            lng: String(longitude),
+          });
+
+          const data = await fetchApi(`/events/nearby?${query.toString()}`);
+          if (data?.region) {
+            const nearbyCity = LOCATIONS.find(
+              (loc) => loc.city.toLowerCase() === String(data.region).toLowerCase()
+            );
+            if (nearbyCity) {
+              setSelectedLocation(nearbyCity);
+            }
+          }
+        } catch (error) {
+          // keep current selected location
+        }
+      },
+      () => {
+        // no-op if denied
+      },
+      { maximumAge: 1000 * 60 * 5, timeout: 10000 }
+    );
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("selectedLocationCity", selectedLocation.city);
+    }
+  }, [selectedLocation]);
 
   return (
     <LocationContext.Provider value={{ selectedLocation, setSelectedLocation }}>
